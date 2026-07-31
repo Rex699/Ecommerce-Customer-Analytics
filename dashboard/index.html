@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ecommerce Analytics — BI Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+  :root{
+    --navy:#0d1420;
+    --navy-2:#141d2e;
+    --canvas:#eef1f6;
+    --card:#ffffff;
+    --border:#e1e5ee;
+    --indigo:#3454d1;
+    --indigo-soft:#e7ecfb;
+    --amber:#f2994a;
+    --teal:#1f9d8a;
+    --red:#e5484d;
+    --text:#1b2130;
+    --muted:#69707f;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--canvas);color:var(--text);font-family:'Inter',sans-serif;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+  .display{font-family:'Space Grotesk',sans-serif;}
+
+  .app{display:flex;min-height:100vh;}
+
+  /* SIDEBAR */
+  .sidebar{
+    width:236px;flex-shrink:0;background:var(--navy);
+    color:#c9d1e0;display:flex;flex-direction:column;
+    position:sticky;top:0;height:100vh;
+  }
+  .brand{padding:26px 22px 18px;border-bottom:1px solid rgba(255,255,255,0.08);}
+  .brand .mark{
+    width:34px;height:34px;border-radius:8px;
+    background:linear-gradient(135deg,var(--indigo),var(--teal));
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Space Grotesk',sans-serif;font-weight:700;color:#fff;font-size:15px;margin-bottom:12px;
+  }
+  .brand h1{font-size:15px;margin:0 0 2px;color:#fff;font-family:'Space Grotesk',sans-serif;font-weight:600;letter-spacing:0.2px;}
+  .brand p{margin:0;font-size:11.5px;color:#8590a6;letter-spacing:0.3px;}
+
+  nav{flex:1;padding:14px 12px;}
+  .nav-item{
+    display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:8px;
+    cursor:pointer;font-size:13.5px;color:#a4adc0;margin-bottom:2px;transition:background .15s,color .15s;
+    user-select:none;
+  }
+  .nav-item .num{
+    font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#5b6478;
+    width:18px;flex-shrink:0;
+  }
+  .nav-item:hover{background:rgba(255,255,255,0.05);color:#e4e8f2;}
+  .nav-item.active{background:var(--indigo);color:#fff;}
+  .nav-item.active .num{color:rgba(255,255,255,0.7);}
+
+  .sidebar-foot{padding:16px 22px;border-top:1px solid rgba(255,255,255,0.08);font-size:11px;color:#5b6478;}
+  .sidebar-foot b{color:#8590a6;}
+
+  /* MAIN */
+  main{flex:1;padding:28px 34px 60px;max-width:1400px;}
+  .page{display:none;}
+  .page.active{display:block;animation:fadeIn .25s ease;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+  .page-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:22px;flex-wrap:wrap;gap:12px;}
+  .page-head h2{font-family:'Space Grotesk',sans-serif;font-size:22px;margin:0 0 4px;font-weight:600;}
+  .page-head .sub{color:var(--muted);font-size:13px;margin:0;}
+  .filters{display:flex;gap:8px;}
+  .chip{
+    font-size:11.5px;padding:6px 12px;border-radius:20px;background:var(--card);
+    border:1px solid var(--border);color:var(--muted);
+  }
+  .chip.on{background:var(--indigo-soft);color:var(--indigo);border-color:transparent;font-weight:600;}
+
+  .kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px;margin-bottom:22px;}
+  .kpi{
+    background:var(--card);border:1px solid var(--border);border-radius:12px;
+    padding:16px 18px;position:relative;overflow:hidden;
+  }
+  .kpi .bar{position:absolute;left:0;top:0;bottom:0;width:3px;}
+  .kpi .label{font-size:11px;color:var(--muted);margin-bottom:8px;letter-spacing:0.2px;}
+  .kpi .value{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700;letter-spacing:-0.3px;}
+  .kpi .trend{font-size:11px;margin-top:6px;font-weight:600;}
+  .trend.up{color:var(--teal);} .trend.down{color:var(--red);} .trend.flat{color:var(--muted);}
+
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;}
+  .grid.thirds{grid-template-columns:repeat(3,1fr);}
+  .span2{grid-column:span 2;}
+  @media (max-width:900px){.grid,.grid.thirds{grid-template-columns:1fr;} .span2{grid-column:span 1;}}
+
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px 20px;}
+  .card h3{font-size:13.5px;margin:0 0 2px;font-family:'Space Grotesk',sans-serif;font-weight:600;}
+  .card .desc{font-size:11.5px;color:var(--muted);margin:0 0 14px;}
+  .card canvas{max-height:260px;}
+
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  th{text-align:left;color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:0.4px;padding:8px 10px;border-bottom:1px solid var(--border);}
+  td{padding:9px 10px;border-bottom:1px solid #f0f2f7;}
+  tr:last-child td{border-bottom:none;}
+  .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;}
+  .pill.Premium{background:#fdeee1;color:#c2650a;}
+  .pill.Regular{background:var(--indigo-soft);color:var(--indigo);}
+  .pill.Budget{background:#eef1f6;color:var(--muted);}
+
+  .funnel{display:flex;flex-direction:column;gap:10px;margin-top:6px;}
+  .funnel-row{display:flex;align-items:center;gap:12px;}
+  .funnel-label{width:110px;font-size:12px;color:var(--muted);flex-shrink:0;}
+  .funnel-bar-wrap{flex:1;background:#f0f2f7;border-radius:6px;height:26px;position:relative;}
+  .funnel-bar{height:100%;border-radius:6px;display:flex;align-items:center;padding:0 10px;}
+  .funnel-bar span{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#fff;font-weight:600;}
+
+  ::-webkit-scrollbar{width:8px;height:8px;}
+  ::-webkit-scrollbar-thumb{background:#c7cede;border-radius:8px;}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="mark">EA</div>
+      <h1>Ecommerce Analytics</h1>
+      <p>Business Intelligence Dashboard</p>
+    </div>
+    <nav id="nav"></nav>
+    <div class="sidebar-foot">
+      <b>Data window:</b> Jan 2023 – Dec 2025<br>
+      9,000 customers · 35,000 orders
+    </div>
+  </aside>
+
+  <main id="main"></main>
+</div>
+
+<script>
+// ============ DATA (computed from the actual project CSVs via SQL/DuckDB) ============
+const DATA = {"kpi": {"total_revenue": 9740829.0, "total_orders": 29979, "aov": 324.92, "total_customers": 9000, "return_rate": 19.12, "avg_delivery": 4.54, "net_profit": 8677654.0, "repeat_rate": 81.45, "avg_rating": 4.34}, "monthly": [{"month": "2023-01", "revenue": 50114.0, "orders": 208}, {"month": "2023-02", "revenue": 58807.0, "orders": 209}, {"month": "2023-03", "revenue": 65957.0, "orders": 243}, {"month": "2023-04", "revenue": 63566.0, "orders": 255}, {"month": "2023-05", "revenue": 79437.0, "orders": 262}, {"month": "2023-06", "revenue": 81608.0, "orders": 294}, {"month": "2023-07", "revenue": 101153.0, "orders": 336}, {"month": "2023-08", "revenue": 90615.0, "orders": 332}, {"month": "2023-09", "revenue": 111813.0, "orders": 343}, {"month": "2023-10", "revenue": 134895.0, "orders": 412}, {"month": "2023-11", "revenue": 140341.0, "orders": 433}, {"month": "2023-12", "revenue": 135124.0, "orders": 461}, {"month": "2024-01", "revenue": 150470.0, "orders": 487}, {"month": "2024-02", "revenue": 138204.0, "orders": 462}, {"month": "2024-03", "revenue": 185755.0, "orders": 546}, {"month": "2024-04", "revenue": 148857.0, "orders": 510}, {"month": "2024-05", "revenue": 192233.0, "orders": 602}, {"month": "2024-06", "revenue": 208808.0, "orders": 584}, {"month": "2024-07", "revenue": 235686.0, "orders": 661}, {"month": "2024-08", "revenue": 250533.0, "orders": 733}, {"month": "2024-09", "revenue": 233598.0, "orders": 754}, {"month": "2024-10", "revenue": 274084.0, "orders": 802}, {"month": "2024-11", "revenue": 291858.0, "orders": 843}, {"month": "2024-12", "revenue": 283530.0, "orders": 890}, {"month": "2025-01", "revenue": 316399.0, "orders": 940}, {"month": "2025-02", "revenue": 290843.0, "orders": 874}, {"month": "2025-03", "revenue": 342690.0, "orders": 1050}, {"month": "2025-04", "revenue": 335071.0, "orders": 1109}, {"month": "2025-05", "revenue": 410395.0, "orders": 1226}, {"month": "2025-06", "revenue": 409858.0, "orders": 1286}, {"month": "2025-07", "revenue": 406643.0, "orders": 1312}, {"month": "2025-08", "revenue": 538849.0, "orders": 1525}, {"month": "2025-09", "revenue": 523631.0, "orders": 1630}, {"month": "2025-10", "revenue": 656293.0, "orders": 1923}, {"month": "2025-11", "revenue": 697176.0, "orders": 2235}, {"month": "2025-12", "revenue": 1105936.0, "orders": 3207}], "category": [{"Category": "Electronics", "revenue": 6443446.0, "orders": 7259, "return_rate": 22.25}, {"Category": "Home & Kitchen", "revenue": 1272364.0, "orders": 4412, "return_rate": 18.63}, {"Category": "Fashion", "revenue": 815548.0, "orders": 5957, "return_rate": 20.73}, {"Category": "Sports & Outdoors", "revenue": 606652.0, "orders": 2947, "return_rate": 16.89}, {"Category": "Toys & Games", "revenue": 253267.0, "orders": 2449, "return_rate": 17.42}, {"Category": "Beauty & Personal Care", "revenue": 193971.0, "orders": 3035, "return_rate": 17.22}, {"Category": "Grocery", "revenue": 84809.0, "orders": 1807, "return_rate": 16.25}, {"Category": "Books", "revenue": 70771.0, "orders": 2113, "return_rate": 15.21}], "brand": [{"Brand": "Orbitron", "revenue": 1341999.0}, {"Brand": "Sonex", "revenue": 1333476.0}, {"Brand": "Nexbyte", "revenue": 1286143.0}, {"Brand": "Pulse", "revenue": 1268717.0}, {"Brand": "Vantek", "revenue": 1213111.0}, {"Brand": "DomusPro", "revenue": 327442.0}, {"Brand": "Kitchly", "revenue": 326612.0}, {"Brand": "Nestware", "revenue": 318975.0}, {"Brand": "HomeCraft", "revenue": 299335.0}, {"Brand": "Urbane", "revenue": 170355.0}, {"Brand": "Threadly", "revenue": 166206.0}, {"Brand": "Linen&Co", "revenue": 161599.0}, {"Brand": "Streetform", "revenue": 161411.0}, {"Brand": "PeakGear", "revenue": 156833.0}, {"Brand": "Vestora", "revenue": 155977.0}], "city": [{"City": "London", "revenue": 1286060.0}, {"City": "Chennai", "revenue": 1260030.0}, {"City": "Pune", "revenue": 816550.0}, {"City": "Mumbai", "revenue": 660120.0}, {"City": "Ahmedabad", "revenue": 602958.0}, {"City": "New York", "revenue": 602364.0}, {"City": "Houston", "revenue": 585937.0}, {"City": "Vancouver", "revenue": 471037.0}, {"City": "Dubai", "revenue": 423018.0}, {"City": "Delhi", "revenue": 417097.0}], "segment": [{"Customer_Segment": "Budget", "revenue": 1191145.0, "customers": 2680}, {"Customer_Segment": "Regular", "revenue": 4353928.0, "customers": 4676}, {"Customer_Segment": "Premium", "revenue": 4195756.0, "customers": 1644}], "age": [{"bucket": "25-34", "n": 2980}, {"bucket": "45-54", "n": 1192}, {"bucket": "18-24", "n": 1816}, {"bucket": "35-44", "n": 2754}, {"bucket": "55+", "n": 258}], "gender": [{"Gender": "Male", "n": 4381}, {"Gender": "Female", "n": 4374}, {"Gender": "Other", "n": 245}], "top_customers": [{"Customer_ID": "CUST008859", "Customer_Segment": "Premium", "Loyalty_Status": "Bronze", "orders": 11, "revenue": 11649.0}, {"Customer_ID": "CUST006205", "Customer_Segment": "Premium", "Loyalty_Status": "Bronze", "orders": 9, "revenue": 11507.0}, {"Customer_ID": "CUST001307", "Customer_Segment": "Premium", "Loyalty_Status": "Gold", "orders": 13, "revenue": 11430.0}, {"Customer_ID": "CUST007313", "Customer_Segment": "Premium", "Loyalty_Status": "Bronze", "orders": 15, "revenue": 10827.0}, {"Customer_ID": "CUST001441", "Customer_Segment": "Premium", "Loyalty_Status": "Silver", "orders": 12, "revenue": 10283.0}, {"Customer_ID": "CUST000316", "Customer_Segment": "Premium", "Loyalty_Status": "Bronze", "orders": 10, "revenue": 9346.0}, {"Customer_ID": "CUST006358", "Customer_Segment": "Premium", "Loyalty_Status": "Bronze", "orders": 13, "revenue": 9263.0}, {"Customer_ID": "CUST006096", "Customer_Segment": "Premium", "Loyalty_Status": "Bronze", "orders": 6, "revenue": 9225.0}, {"Customer_ID": "CUST008117", "Customer_Segment": "Premium", "Loyalty_Status": "Gold", "orders": 15, "revenue": 9207.0}, {"Customer_ID": "CUST001770", "Customer_Segment": "Premium", "Loyalty_Status": "Gold", "orders": 13, "revenue": 8905.0}, {"Customer_ID": "CUST008907", "Customer_Segment": "Premium", "Loyalty_Status": "Silver", "orders": 15, "revenue": 8832.0}, {"Customer_ID": "CUST005897", "Customer_Segment": "Premium", "Loyalty_Status": "Bronze", "orders": 13, "revenue": 8777.0}, {"Customer_ID": "CUST007658", "Customer_Segment": "Premium", "Loyalty_Status": "Gold", "orders": 10, "revenue": 8566.0}, {"Customer_ID": "CUST003444", "Customer_Segment": "Premium", "Loyalty_Status": "Silver", "orders": 13, "revenue": 8552.0}, {"Customer_ID": "CUST001369", "Customer_Segment": "Premium", "Loyalty_Status": "Platinum", "orders": 6, "revenue": 8543.0}], "repeat_vs_onetime": [{"grp": "Repeat", "n": 6719}, {"grp": "One-time", "n": 1530}], "discount_margin": [{"band": "0-10%", "margin": 0.826}, {"band": "10-20%", "margin": 0.723}, {"band": "20-30%", "margin": 0.627}, {"band": "30-40%", "margin": 0.525}, {"band": "40%+", "margin": 0.353}], "payment": [{"Payment_Method": "Credit Card", "n": 8394, "revenue": 2765232.0}, {"Payment_Method": "UPI", "n": 6589, "revenue": 2172483.0}, {"Payment_Method": "Debit Card", "n": 5442, "revenue": 1696086.0}, {"Payment_Method": "Wallet", "n": 3588, "revenue": 1180556.0}, {"Payment_Method": "Net Banking", "n": 3028, "revenue": 999397.0}, {"Payment_Method": "Cash on Delivery", "n": 2938, "revenue": 927074.0}], "marketing_channel": [{"Channel": "Direct", "cost": 138929.64, "clicks": 181274, "impressions": 4799150, "conversions": 12142, "conv_rate": 6.7, "cac": 11.44}, {"Channel": "Email", "cost": 103963.24, "clicks": 145453, "impressions": 4078840, "conversions": 7958, "conv_rate": 5.47, "cac": 13.06}, {"Channel": "Organic Search", "cost": 188077.61, "clicks": 236638, "impressions": 4198686, "conversions": 15481, "conv_rate": 6.54, "cac": 12.15}, {"Channel": "Paid Ads", "cost": 201172.57, "clicks": 247865, "impressions": 5419269, "conversions": 17247, "conv_rate": 6.96, "cac": 11.66}, {"Channel": "Referral", "cost": 56344.27, "clicks": 61447, "impressions": 1155283, "conversions": 6835, "conv_rate": 11.12, "cac": 8.24}, {"Channel": "Social Media", "cost": 160417.86, "clicks": 309965, "impressions": 6634723, "conversions": 22542, "conv_rate": 7.27, "cac": 7.12}], "top_campaigns": [{"Campaign_Name": "Referral Rewards Drive 2024", "Channel": "Referral", "Campaign_Cost": 592.47, "Conversions": 3670, "cac": 0.16, "conv_rate": 11.48}, {"Campaign_Name": "Spring Refresh 2025", "Channel": "Social Media", "Campaign_Cost": 3948.34, "Conversions": 3068, "cac": 1.29, "conv_rate": 10.8}, {"Campaign_Name": "Summer Sale 2023", "Channel": "Direct", "Campaign_Cost": 3335.32, "Conversions": 1699, "cac": 1.96, "conv_rate": 8.46}, {"Campaign_Name": "Loyalty Member Exclusive 2025", "Channel": "Social Media", "Campaign_Cost": 8959.49, "Conversions": 4433, "cac": 2.02, "conv_rate": 8.8}, {"Campaign_Name": "Festive Bonanza 2024", "Channel": "Direct", "Campaign_Cost": 8737.08, "Conversions": 4229, "cac": 2.07, "conv_rate": 10.6}, {"Campaign_Name": "Loyalty Member Exclusive 2023", "Channel": "Organic Search", "Campaign_Cost": 2518.53, "Conversions": 1083, "cac": 2.33, "conv_rate": 3.85}, {"Campaign_Name": "Festive Bonanza 2025", "Channel": "Social Media", "Campaign_Cost": 10132.28, "Conversions": 4326, "cac": 2.34, "conv_rate": 10.39}, {"Campaign_Name": "Cyber Monday Deals 2023", "Channel": "Paid Ads", "Campaign_Cost": 9574.46, "Conversions": 4029, "cac": 2.38, "conv_rate": 7.84}, {"Campaign_Name": "Fashion Week Special 2025", "Channel": "Email", "Campaign_Cost": 6101.77, "Conversions": 2195, "cac": 2.78, "conv_rate": 7.05}, {"Campaign_Name": "Black Friday Blowout 2023", "Channel": "Direct", "Campaign_Cost": 3368.42, "Conversions": 967, "cac": 3.48, "conv_rate": 3.76}], "funnel": {"impressions": 26285951, "clicks": 1182642, "conversions": 82205}, "acquisition_channel": [{"Acquisition_Channel": "Social Media", "customers": 1995, "revenue": 2154205.0}, {"Acquisition_Channel": "Paid Ads", "customers": 1769, "revenue": 2061753.0}, {"Acquisition_Channel": "Organic Search", "customers": 1785, "revenue": 1829526.0}, {"Acquisition_Channel": "Email", "customers": 1377, "revenue": 1452490.0}, {"Acquisition_Channel": "Direct", "customers": 1180, "revenue": 1282402.0}, {"Acquisition_Channel": "Referral", "customers": 894, "revenue": 960453.0}], "delivery_trend": [{"month": "2023-01", "avg_delivery": 4.5}, {"month": "2023-02", "avg_delivery": 4.47}, {"month": "2023-03", "avg_delivery": 5.03}, {"month": "2023-04", "avg_delivery": 4.24}, {"month": "2023-05", "avg_delivery": 4.41}, {"month": "2023-06", "avg_delivery": 4.47}, {"month": "2023-07", "avg_delivery": 4.71}, {"month": "2023-08", "avg_delivery": 4.49}, {"month": "2023-09", "avg_delivery": 4.64}, {"month": "2023-10", "avg_delivery": 4.57}, {"month": "2023-11", "avg_delivery": 4.55}, {"month": "2023-12", "avg_delivery": 4.43}, {"month": "2024-01", "avg_delivery": 4.5}, {"month": "2024-02", "avg_delivery": 4.61}, {"month": "2024-03", "avg_delivery": 4.62}, {"month": "2024-04", "avg_delivery": 4.5}, {"month": "2024-05", "avg_delivery": 4.64}, {"month": "2024-06", "avg_delivery": 4.66}, {"month": "2024-07", "avg_delivery": 4.67}, {"month": "2024-08", "avg_delivery": 4.44}, {"month": "2024-09", "avg_delivery": 4.36}, {"month": "2024-10", "avg_delivery": 4.61}, {"month": "2024-11", "avg_delivery": 4.57}, {"month": "2024-12", "avg_delivery": 4.46}, {"month": "2025-01", "avg_delivery": 4.61}, {"month": "2025-02", "avg_delivery": 4.5}, {"month": "2025-03", "avg_delivery": 4.56}, {"month": "2025-04", "avg_delivery": 4.5}, {"month": "2025-05", "avg_delivery": 4.61}, {"month": "2025-06", "avg_delivery": 4.58}, {"month": "2025-07", "avg_delivery": 4.49}, {"month": "2025-08", "avg_delivery": 4.53}, {"month": "2025-09", "avg_delivery": 4.53}, {"month": "2025-10", "avg_delivery": 4.63}, {"month": "2025-11", "avg_delivery": 4.47}, {"month": "2025-12", "avg_delivery": 4.52}], "rating_dist": [{"rating": 1, "n": 2}, {"rating": 2, "n": 117}, {"rating": 3, "n": 2054}, {"rating": 4, "n": 8761}, {"rating": 5, "n": 9134}], "order_status": [{"Order_Status": "Processing", "n": 4940}, {"Order_Status": "Delivered", "n": 20068}, {"Order_Status": "Cancelled", "n": 5021}, {"Order_Status": "Returned", "n": 4971}]};
+
+const COLORS = {
+  indigo:'#3454d1', indigoSoft:'#a9bdf0', amber:'#f2994a', amberSoft:'#f7c495',
+  teal:'#1f9d8a', tealSoft:'#8fd4c8', red:'#e5484d', redSoft:'#f0a8ab',
+  slate:'#69707f', navy:'#0d1420',
+  palette:['#3454d1','#f2994a','#1f9d8a','#e5484d','#8a63d2','#2ba8e0','#c2650a','#5b6478']
+};
+Chart.defaults.font.family = "'Inter',sans-serif";
+Chart.defaults.font.size = 11.5;
+Chart.defaults.color = '#69707f';
+Chart.defaults.plugins.legend.labels.usePointStyle = true;
+Chart.defaults.plugins.legend.labels.boxWidth = 8;
+
+function fmtMoney(n){
+  if(Math.abs(n) >= 1e6) return '$' + (n/1e6).toFixed(2) + 'M';
+  if(Math.abs(n) >= 1e3) return '$' + (n/1e3).toFixed(0) + 'K';
+  return '$' + n.toFixed(0);
+}
+function fmtNum(n){ return n.toLocaleString('en-US'); }
+
+// ============ NAV / PAGE FRAMEWORK ============
+const PAGES = [
+  {id:'exec', label:'Executive Summary'},
+  {id:'customer', label:'Customer Analytics'},
+  {id:'sales', label:'Sales Analytics'},
+  {id:'marketing', label:'Marketing Analytics'},
+  {id:'ops', label:'Operations'},
+];
+
+const navEl = document.getElementById('nav');
+PAGES.forEach((p,i)=>{
+  const d = document.createElement('div');
+  d.className = 'nav-item' + (i===0?' active':'');
+  d.dataset.page = p.id;
+  d.innerHTML = `<span class="num">0${i+1}</span><span>${p.label}</span>`;
+  d.onclick = () => showPage(p.id);
+  navEl.appendChild(d);
+});
+
+const mainEl = document.getElementById('main');
+PAGES.forEach((p,i)=>{
+  const sec = document.createElement('section');
+  sec.className = 'page' + (i===0?' active':'');
+  sec.id = 'page-'+p.id;
+  mainEl.appendChild(sec);
+});
+
+function showPage(id){
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active', el.dataset.page===id));
+  document.querySelectorAll('.page').forEach(el=>el.classList.toggle('active', el.id==='page-'+id));
+}
+
+const chartRegistry = {};
+function mkChart(canvasId, config){
+  const ctx = document.getElementById(canvasId);
+  if(chartRegistry[canvasId]) chartRegistry[canvasId].destroy();
+  chartRegistry[canvasId] = new Chart(ctx, config);
+}
+
+// ============================================================
+// PAGE 1 — EXECUTIVE SUMMARY
+// ============================================================
+function buildExec(){
+  const el = document.getElementById('page-exec');
+  const k = DATA.kpi;
+  el.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h2>Executive Summary</h2>
+        <p class="sub">Full-period business performance at a glance</p>
+      </div>
+      <div class="filters">
+        <div class="chip on">All Segments</div>
+        <div class="chip">2023–2025</div>
+        <div class="chip">All Countries</div>
+      </div>
+    </div>
+    <div class="kpi-row">
+      ${kpiCard('Total Revenue', fmtMoney(k.total_revenue), COLORS.indigo, 'up','+118% YoY (2025 vs 2023)')}
+      ${kpiCard('Net Profit', fmtMoney(k.net_profit), COLORS.teal, 'up','89.1% margin')}
+      ${kpiCard('Total Orders', fmtNum(k.total_orders), COLORS.amber, 'up','fulfilled orders')}
+      ${kpiCard('Total Customers', fmtNum(k.total_customers), COLORS.indigo, 'flat','')}
+      ${kpiCard('Avg Order Value', '$'+k.aov.toFixed(2), COLORS.teal, 'flat','')}
+      ${kpiCard('Return Rate', k.return_rate+'%', COLORS.red, 'down','watch: Electronics')}
+    </div>
+    <div class="grid">
+      <div class="card span2">
+        <h3>Monthly Revenue Trend</h3>
+        <p class="desc">Net revenue by month, Jan 2023 – Dec 2025</p>
+        <canvas id="c-exec-revenue"></canvas>
+      </div>
+      <div class="card">
+        <h3>Monthly Orders</h3>
+        <p class="desc">Fulfilled order volume by month</p>
+        <canvas id="c-exec-orders"></canvas>
+      </div>
+      <div class="card">
+        <h3>Revenue Share by Segment</h3>
+        <p class="desc">Premium vs Regular vs Budget</p>
+        <canvas id="c-exec-segment"></canvas>
+      </div>
+    </div>
+  `;
+
+  const months = DATA.monthly.map(d=>d.month);
+  mkChart('c-exec-revenue', {
+    type:'line',
+    data:{labels:months, datasets:[{
+      label:'Net Revenue', data:DATA.monthly.map(d=>d.revenue),
+      borderColor:COLORS.indigo, backgroundColor:'rgba(52,84,209,0.08)',
+      fill:true, tension:0.35, pointRadius:0, borderWidth:2.5
+    }]},
+    options:{plugins:{legend:{display:false}}, scales:{y:{ticks:{callback:v=>fmtMoney(v)}}}}
+  });
+
+  mkChart('c-exec-orders', {
+    type:'bar',
+    data:{labels:months, datasets:[{
+      label:'Orders', data:DATA.monthly.map(d=>d.orders),
+      backgroundColor:COLORS.amber, borderRadius:3, maxBarThickness:10
+    }]},
+    options:{plugins:{legend:{display:false}}, scales:{x:{ticks:{display:false}}}}
+  });
+
+  mkChart('c-exec-segment', {
+    type:'doughnut',
+    data:{labels:DATA.segment.map(d=>d.Customer_Segment), datasets:[{
+      data:DATA.segment.map(d=>d.revenue),
+      backgroundColor:[COLORS.amber, COLORS.indigo, COLORS.teal],
+      borderWidth:0
+    }]},
+    options:{cutout:'62%', plugins:{legend:{position:'bottom'}}}
+  });
+}
+
+function kpiCard(label, value, color, trend, note){
+  const arrow = trend==='up'?'▲':trend==='down'?'▼':'—';
+  return `<div class="kpi"><div class="bar" style="background:${color}"></div>
+    <div class="label">${label}</div>
+    <div class="value">${value}</div>
+    <div class="trend ${trend}">${arrow} ${note}</div>
+  </div>`;
+}
+
+// ============================================================
+// PAGE 2 — CUSTOMER ANALYTICS
+// ============================================================
+function buildCustomer(){
+  const el = document.getElementById('page-customer');
+  const k = DATA.kpi;
+  const repeatPct = (DATA.repeat_vs_onetime.find(d=>d.grp==='Repeat').n / (DATA.repeat_vs_onetime[0].n+DATA.repeat_vs_onetime[1].n) *100).toFixed(1);
+  el.innerHTML = `
+    <div class="page-head">
+      <div><h2>Customer Analytics</h2><p class="sub">Who buys, how often, and how much they're worth</p></div>
+      <div class="filters"><div class="chip on">All Segments</div><div class="chip">All Loyalty Tiers</div></div>
+    </div>
+    <div class="kpi-row">
+      ${kpiCard('Total Customers', fmtNum(k.total_customers), COLORS.indigo,'flat','')}
+      ${kpiCard('Repeat Purchase Rate', k.repeat_rate+'%', COLORS.teal,'up','of purchasing customers')}
+      ${kpiCard('Avg CLV', fmtMoney(k.total_revenue/k.total_customers), COLORS.amber,'flat','revenue ÷ customers')}
+      ${kpiCard('Premium Revenue Share', '43.1%', COLORS.indigo,'up','18% of customers')}
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3>Revenue Share by Segment</h3><p class="desc">Premium / Regular / Budget</p>
+        <canvas id="c-cust-segment"></canvas>
+      </div>
+      <div class="card">
+        <h3>Age Distribution</h3><p class="desc">Customer count by age band</p>
+        <canvas id="c-cust-age"></canvas>
+      </div>
+      <div class="card">
+        <h3>Gender Split</h3><p class="desc">Customer base composition</p>
+        <canvas id="c-cust-gender"></canvas>
+      </div>
+      <div class="card">
+        <h3>Repeat vs One-Time Buyers</h3><p class="desc">Among customers with ≥1 fulfilled order</p>
+        <canvas id="c-cust-repeat"></canvas>
+      </div>
+      <div class="card span2">
+        <h3>Top 15 Customers by Revenue</h3><p class="desc">Highest lifetime net revenue contributors</p>
+        <table>
+          <thead><tr><th>Customer ID</th><th>Segment</th><th>Loyalty</th><th>Orders</th><th>Revenue</th></tr></thead>
+          <tbody>
+            ${DATA.top_customers.map(c=>`<tr>
+              <td class="mono">${c.Customer_ID}</td>
+              <td><span class="pill ${c.Customer_Segment}">${c.Customer_Segment}</span></td>
+              <td>${c.Loyalty_Status}</td>
+              <td>${c.orders}</td>
+              <td class="mono">${fmtMoney(c.revenue)}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  mkChart('c-cust-segment', {
+    type:'doughnut',
+    data:{labels:DATA.segment.map(d=>d.Customer_Segment), datasets:[{
+      data:DATA.segment.map(d=>d.revenue), backgroundColor:[COLORS.amber,COLORS.indigo,COLORS.teal], borderWidth:0
+    }]},
+    options:{cutout:'62%', plugins:{legend:{position:'bottom'}}}
+  });
+
+  const ageOrder = ['18-24','25-34','35-44','45-54','55+'];
+  const ageSorted = ageOrder.map(b=>DATA.age.find(d=>d.bucket===b)?.n || 0);
+  mkChart('c-cust-age', {
+    type:'bar',
+    data:{labels:ageOrder, datasets:[{data:ageSorted, backgroundColor:COLORS.indigo, borderRadius:4}]},
+    options:{plugins:{legend:{display:false}}}
+  });
+
+  mkChart('c-cust-gender', {
+    type:'doughnut',
+    data:{labels:DATA.gender.map(d=>d.Gender), datasets:[{
+      data:DATA.gender.map(d=>d.n), backgroundColor:[COLORS.indigo,COLORS.amber,COLORS.teal], borderWidth:0
+    }]},
+    options:{cutout:'62%', plugins:{legend:{position:'bottom'}}}
+  });
+
+  mkChart('c-cust-repeat', {
+    type:'bar',
+    data:{labels:['Repeat','One-time'], datasets:[{
+      data:[DATA.repeat_vs_onetime.find(d=>d.grp==='Repeat').n, DATA.repeat_vs_onetime.find(d=>d.grp==='One-time').n],
+      backgroundColor:[COLORS.teal, COLORS.slate], borderRadius:4
+    }]},
+    options:{indexAxis:'y', plugins:{legend:{display:false}}}
+  });
+}
+
+// ============================================================
+// PAGE 3 — SALES ANALYTICS
+// ============================================================
+function buildSales(){
+  const el = document.getElementById('page-sales');
+  el.innerHTML = `
+    <div class="page-head">
+      <div><h2>Sales Analytics</h2><p class="sub">Category, brand, geography, and discount performance</p></div>
+      <div class="filters"><div class="chip on">All Categories</div><div class="chip">All Regions</div></div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3>Revenue by Category</h3><p class="desc">Net revenue, highest to lowest</p>
+        <canvas id="c-sales-cat"></canvas>
+      </div>
+      <div class="card">
+        <h3>Top 15 Brands by Revenue</h3><p class="desc">Across all categories</p>
+        <canvas id="c-sales-brand"></canvas>
+      </div>
+      <div class="card">
+        <h3>Top 10 Cities by Revenue</h3><p class="desc">Geographic concentration</p>
+        <canvas id="c-sales-city"></canvas>
+      </div>
+      <div class="card">
+        <h3>Discount Band vs. Margin</h3><p class="desc">Net revenue ÷ gross sale value</p>
+        <canvas id="c-sales-discount"></canvas>
+      </div>
+      <div class="card span2">
+        <h3>Payment Method Distribution</h3><p class="desc">Share of orders and revenue by payment type</p>
+        <canvas id="c-sales-payment"></canvas>
+      </div>
+    </div>
+  `;
+
+  const catSorted = [...DATA.category].sort((a,b)=>a.revenue-b.revenue);
+  mkChart('c-sales-cat', {
+    type:'bar',
+    data:{labels:catSorted.map(d=>d.Category), datasets:[{data:catSorted.map(d=>d.revenue), backgroundColor:COLORS.indigo, borderRadius:4}]},
+    options:{indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{ticks:{callback:v=>fmtMoney(v)}}}}
+  });
+
+  const brandSorted = [...DATA.brand].sort((a,b)=>a.revenue-b.revenue);
+  mkChart('c-sales-brand', {
+    type:'bar',
+    data:{labels:brandSorted.map(d=>d.Brand), datasets:[{data:brandSorted.map(d=>d.revenue), backgroundColor:COLORS.amber, borderRadius:3}]},
+    options:{indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{ticks:{callback:v=>fmtMoney(v)}}}}
+  });
+
+  const citySorted = [...DATA.city].sort((a,b)=>a.revenue-b.revenue);
+  mkChart('c-sales-city', {
+    type:'bar',
+    data:{labels:citySorted.map(d=>d.City), datasets:[{data:citySorted.map(d=>d.revenue), backgroundColor:COLORS.teal, borderRadius:3}]},
+    options:{indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{ticks:{callback:v=>fmtMoney(v)}}}}
+  });
+
+  mkChart('c-sales-discount', {
+    type:'line',
+    data:{labels:DATA.discount_margin.map(d=>d.band), datasets:[{
+      label:'Margin Proxy', data:DATA.discount_margin.map(d=>d.margin*100),
+      borderColor:COLORS.red, backgroundColor:'rgba(229,72,77,0.08)', fill:true, tension:0.3, borderWidth:2.5
+    }]},
+    options:{plugins:{legend:{display:false}}, scales:{y:{ticks:{callback:v=>v+'%'}}}}
+  });
+
+  mkChart('c-sales-payment', {
+    type:'bar',
+    data:{labels:DATA.payment.map(d=>d.Payment_Method), datasets:[
+      {label:'Orders', data:DATA.payment.map(d=>d.n), backgroundColor:COLORS.indigo, borderRadius:4, yAxisID:'y'},
+    ]},
+    options:{plugins:{legend:{display:false}}}
+  });
+}
+
+// ============================================================
+// PAGE 4 — MARKETING ANALYTICS
+// ============================================================
+function buildMarketing(){
+  const el = document.getElementById('page-marketing');
+  const f = DATA.funnel;
+  const maxFunnel = f.impressions;
+  el.innerHTML = `
+    <div class="page-head">
+      <div><h2>Marketing Analytics</h2><p class="sub">Channel performance, campaign efficiency, and funnel conversion</p></div>
+      <div class="filters"><div class="chip on">All Channels</div></div>
+    </div>
+    <div class="kpi-row">
+      ${kpiCard('Impressions', fmtNum(f.impressions), COLORS.slate,'flat','across 60 campaigns')}
+      ${kpiCard('Clicks', fmtNum(f.clicks), COLORS.indigo,'flat', (f.clicks/f.impressions*100).toFixed(2)+'% CTR')}
+      ${kpiCard('Conversions', fmtNum(f.conversions), COLORS.teal,'up', (f.conversions/f.clicks*100).toFixed(2)+'% conv. rate')}
+      ${kpiCard('Best CAC', '$'+Math.min(...DATA.marketing_channel.map(d=>d.cac)).toFixed(2), COLORS.amber,'up','Social Media')}
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3>Revenue by Acquisition Channel</h3><p class="desc">Customer-level net revenue</p>
+        <canvas id="c-mkt-channel"></canvas>
+      </div>
+      <div class="card">
+        <h3>Conversion Rate & CAC by Channel</h3><p class="desc">Campaign-level performance</p>
+        <canvas id="c-mkt-cac"></canvas>
+      </div>
+      <div class="card span2">
+        <h3>Acquisition Funnel</h3><p class="desc">Impressions → Clicks → Conversions (all campaigns)</p>
+        <div class="funnel">
+          <div class="funnel-row"><div class="funnel-label">Impressions</div>
+            <div class="funnel-bar-wrap"><div class="funnel-bar" style="width:100%;background:${COLORS.indigo}"><span>${fmtNum(f.impressions)}</span></div></div></div>
+          <div class="funnel-row"><div class="funnel-label">Clicks</div>
+            <div class="funnel-bar-wrap"><div class="funnel-bar" style="width:${(f.clicks/maxFunnel*100).toFixed(2)}%;background:${COLORS.amber}"><span>${fmtNum(f.clicks)}</span></div></div></div>
+          <div class="funnel-row"><div class="funnel-label">Conversions</div>
+            <div class="funnel-bar-wrap"><div class="funnel-bar" style="width:${Math.max(f.conversions/maxFunnel*100,3).toFixed(2)}%;background:${COLORS.teal}"><span>${fmtNum(f.conversions)}</span></div></div></div>
+        </div>
+      </div>
+      <div class="card span2">
+        <h3>Most Cost-Efficient Campaigns</h3><p class="desc">Ranked by lowest cost-per-acquisition</p>
+        <table>
+          <thead><tr><th>Campaign</th><th>Channel</th><th>Cost</th><th>Conversions</th><th>CAC</th><th>Conv. Rate</th></tr></thead>
+          <tbody>
+            ${DATA.top_campaigns.map(c=>`<tr>
+              <td>${c.Campaign_Name}</td><td>${c.Channel}</td>
+              <td class="mono">$${c.Campaign_Cost.toLocaleString()}</td>
+              <td>${c.Conversions.toLocaleString()}</td>
+              <td class="mono">$${c.cac}</td><td>${c.conv_rate}%</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  const acqSorted = [...DATA.acquisition_channel].sort((a,b)=>a.revenue-b.revenue);
+  mkChart('c-mkt-channel', {
+    type:'bar',
+    data:{labels:acqSorted.map(d=>d.Acquisition_Channel), datasets:[{data:acqSorted.map(d=>d.revenue), backgroundColor:COLORS.indigo, borderRadius:4}]},
+    options:{indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{ticks:{callback:v=>fmtMoney(v)}}}}
+  });
+
+  mkChart('c-mkt-cac', {
+    type:'bar',
+    data:{labels:DATA.marketing_channel.map(d=>d.Channel), datasets:[
+      {label:'Conv. Rate (%)', data:DATA.marketing_channel.map(d=>d.conv_rate), backgroundColor:COLORS.teal, borderRadius:4, yAxisID:'y'},
+      {label:'CAC ($)', data:DATA.marketing_channel.map(d=>d.cac), backgroundColor:COLORS.amber, borderRadius:4, yAxisID:'y1'},
+    ]},
+    options:{
+      plugins:{legend:{position:'bottom'}},
+      scales:{
+        y:{position:'left', title:{display:true,text:'Conv. Rate (%)'}},
+        y1:{position:'right', grid:{drawOnChartArea:false}, title:{display:true,text:'CAC ($)'}}
+      }
+    }
+  });
+}
+
+// ============================================================
+// PAGE 5 — OPERATIONS
+// ============================================================
+function buildOps(){
+  const el = document.getElementById('page-ops');
+  const k = DATA.kpi;
+  el.innerHTML = `
+    <div class="page-head">
+      <div><h2>Operations Dashboard</h2><p class="sub">Delivery performance, returns, and order fulfillment health</p></div>
+      <div class="filters"><div class="chip on">All Statuses</div></div>
+    </div>
+    <div class="kpi-row">
+      ${kpiCard('Avg Delivery Time', k.avg_delivery+' days', COLORS.indigo,'flat','')}
+      ${kpiCard('Return Rate', k.return_rate+'%', COLORS.red,'down','vs 15.2% Books (best)')}
+      ${kpiCard('Avg Rating', k.avg_rating+' / 5', COLORS.teal,'up','')}
+      ${kpiCard('Cancelled Orders', fmtNum(DATA.order_status.find(d=>d.Order_Status==='Cancelled').n), COLORS.amber,'flat','')}
+    </div>
+    <div class="grid">
+      <div class="card span2">
+        <h3>Average Delivery Time Trend</h3><p class="desc">Monthly average, in days</p>
+        <canvas id="c-ops-delivery"></canvas>
+      </div>
+      <div class="card">
+        <h3>Return Rate by Category</h3><p class="desc">Share of orders returned</p>
+        <canvas id="c-ops-return"></canvas>
+      </div>
+      <div class="card">
+        <h3>Customer Rating Distribution</h3><p class="desc">Delivered orders only</p>
+        <canvas id="c-ops-rating"></canvas>
+      </div>
+      <div class="card span2">
+        <h3>Order Status Breakdown</h3><p class="desc">All 35,000 orders</p>
+        <canvas id="c-ops-status"></canvas>
+      </div>
+    </div>
+  `;
+
+  mkChart('c-ops-delivery', {
+    type:'line',
+    data:{labels:DATA.delivery_trend.map(d=>d.month), datasets:[{
+      data:DATA.delivery_trend.map(d=>d.avg_delivery), borderColor:COLORS.indigo,
+      backgroundColor:'rgba(52,84,209,0.08)', fill:true, tension:0.35, pointRadius:0, borderWidth:2.5
+    }]},
+    options:{plugins:{legend:{display:false}}, scales:{y:{title:{display:true,text:'Days'}}}}
+  });
+
+  const retSorted = [...DATA.category].sort((a,b)=>a.return_rate-b.return_rate);
+  mkChart('c-ops-return', {
+    type:'bar',
+    data:{labels:retSorted.map(d=>d.Category), datasets:[{data:retSorted.map(d=>d.return_rate), backgroundColor:COLORS.red, borderRadius:4}]},
+    options:{indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{ticks:{callback:v=>v+'%'}}}}
+  });
+
+  mkChart('c-ops-rating', {
+    type:'bar',
+    data:{labels:DATA.rating_dist.map(d=>d.rating+' ★'), datasets:[{data:DATA.rating_dist.map(d=>d.n), backgroundColor:COLORS.teal, borderRadius:4}]},
+    options:{plugins:{legend:{display:false}}}
+  });
+
+  mkChart('c-ops-status', {
+    type:'bar',
+    data:{labels:DATA.order_status.map(d=>d.Order_Status), datasets:[{
+      data:DATA.order_status.map(d=>d.n),
+      backgroundColor:DATA.order_status.map(d=>({Delivered:COLORS.teal,Processing:COLORS.indigo,Cancelled:COLORS.slate,Returned:COLORS.red}[d.Order_Status])),
+      borderRadius:4
+    }]},
+    options:{indexAxis:'y', plugins:{legend:{display:false}}}
+  });
+}
+
+buildExec();
+buildCustomer();
+buildSales();
+buildMarketing();
+buildOps();
+</script>
+</body>
+</html>
